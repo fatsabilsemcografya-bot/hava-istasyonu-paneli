@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Okul hava istasyonu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sakin, okunaklı bir ölçüm panosu; öğrenci ilk bakışta "şu an ne oluyor" görsün
+   IDEA: okul bahçesindeki istasyonun gösterge kadranları ve kayıt defteri
+   PICTURE: büyük anlık sıcaklık + 24 saatlik sıcaklık/nem eğrisi
+   COLOUR and TYPE: beyaz zemin, yağmur mavisi baskın, sıcaklık turuncusu vurgu, toprak için yeşil; Barlow
+   LAYOUT: üstte durum bandı, anlık değerler, grafikler, tahmin ve sulama kararları */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f8f9,#0e1518);--card:light-dark(#fff,#162126);--ink:light-dark(#122027,#e6eef1);
+--mut:light-dark(#5b6b72,#93a6ad);--line:light-dark(#dde5e8,#26353b);
+--rain:light-dark(#0b6e8f,#4fb3d6);--hot:light-dark(#d9480f,#ff8a4c);--soil:light-dark(#2f7d32,#6cc070);--warn:light-dark(#b42318,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+header.top{background:var(--rain);color:#fff}
+header.top .band{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:16px}
+h1{font:700 clamp(24px,3.4vw,34px)/1.1 Barlow;margin:0}
+h2{font:600 20px/1.2 Barlow;margin:0 0 12px}
+.st{display:flex;align-items:center;gap:8px;font-size:15px}
+.dot{width:12px;height:12px;border-radius:50%;background:#ccc;flex:none}
+.dot.ok{background:#7ee08a}.dot.err{background:#ff6b5e}.dot.demo{background:#ffd166}
+button,select{font:inherit;font-size:16px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+header button{background:#fff;color:#0b6e8f;border:0;font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.big{font:600 clamp(64px,10vw,112px)/1 "Barlow Condensed",Barlow;color:var(--hot);white-space:nowrap}
+.big small{font-size:.4em;color:var(--mut)}
+.sub{color:var(--mut);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.tile{border-top:1px solid var(--line);padding-top:10px}
+.tile b{display:block;font:600 28px/1.1 Barlow;white-space:nowrap}
+.tile span{font-size:14px;color:var(--mut)}
+.fig{position:relative;min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.fc{font-size:17px}.fc .act{display:inline-block;padding:6px 12px;border-radius:999px;font-weight:600;color:#fff;background:var(--rain);margin:6px 0}
+.act.irrigate{background:var(--soil)}.act.frost_protect{background:var(--warn)}.act.none{background:var(--mut)}
+.meter{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:6px 0}
+.meter>div{height:100%;background:var(--soil)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
+td.n{text-align:right;white-space:nowrap}
+.banner{background:#fff4d6;color:#5c4400;border-radius:10px;padding:12px 16px;margin-bottom:16px;display:none}
+.banner.err{background:#fde4e1;color:#7a1810}
+.empty{color:var(--mut);font-style:italic}
+footer{color:var(--mut);font-size:13px}
+@media(max-width:800px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script src="ayarlar.js"></script>
+</head>
+<body>
+<header class="top"><div class="band">
+  <h1>Okul hava istasyonu</h1>
+  <div class="st"><span class="dot" id="dot"></span><span id="stat">Bağlanıyor…</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <select id="range" aria-label="Zaman aralığı"><option value="24">Son 24 saat</option><option value="72">Son 3 gün</option><option value="168">Son 7 gün</option></select>
+    <button id="refresh">Yenile</button>
+  </div>
+</div></header>
+
+<main class="band">
+  <div class="banner" id="banner"></div>
+
+  <section class="hero">
+    <div class="card">
+      <div class="sub">Şu anki sıcaklık</div>
+      <div class="big" id="temp">–</div>
+      <div class="sub" id="when">Ölçüm bekleniyor</div>
+      <div class="tiles">
+        <div class="tile"><b id="hum">–</b><span>Bağıl nem</span></div>
+        <div class="tile"><b id="wind">–</b><span>Rüzgâr (hamle <span id="gust">–</span>)</span></div>
+        <div class="tile"><b id="rain">–</b><span>Son 24 saatte yağış</span></div>
+        <div class="tile"><b id="dht">–</b><span>DHT11 (kutu içi)</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Sıcaklık ve nem</h2>
+      <div class="legend"><span><i style="background:var(--hot)"></i>Sıcaklık (°C, sol eksen)</span><span><i style="background:var(--rain)"></i>Nem (%, sağ eksen)</span></div>
+      <div class="fig"><svg id="chTH" role="img" aria-label="Sıcaklık ve nem grafiği"></svg></div>
+    </div>
+  </section>
+
+  <section class="grid2" style="margin-top:20px">
+    <div class="card fc">
+      <h2>Son tahmin</h2>
+      <div id="fc"><p class="empty">Henüz tahmin yok.</p></div>
+    </div>
+    <div class="card">
+      <h2>Toprak nemi (arazi düğümü)</h2>
+      <div id="soilNow" class="sub">Ölçüm yok</div>
+      <div class="meter"><div id="soilBar" style="width:0"></div></div>
+      <div class="sub">30 %'nin altı kuru, 60 %'nin üstü nemli kabul ediliyor (arazi kodundaki eşikler).</div>
+      <div class="fig" style="min-height:180px;margin-top:10px"><svg id="chSoil" role="img" aria-label="Toprak nemi grafiği"></svg></div>
+    </div>
+  </section>
+
+  <section class="grid2" style="margin-top:20px">
+    <div class="card">
+      <h2>Rüzgâr ve yağış</h2>
+      <div class="legend"><span><i style="background:var(--rain)"></i>Rüzgâr m/s</span><span><i style="background:var(--mut)"></i>Saatlik yağış mm (çubuk)</span></div>
+      <div class="fig" style="min-height:200px"><svg id="chWR" role="img" aria-label="Rüzgâr ve yağış grafiği"></svg></div>
+    </div>
+    <div class="card">
+      <h2>Sulama kararları</h2>
+      <table class="stack"><thead><tr><th>Zaman</th><th>Karar</th><th>Süre</th><th>Durum</th><th>Not</th></tr></thead><tbody id="cmds"></tbody></table>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:20px">
+    <h2>Cihazlar</h2>
+    <table class="stack"><thead><tr><th>Cihaz</th><th>Tür</th><th>Yer</th><th>Son görülme</th></tr></thead><tbody id="devs"></tbody></table>
+  </section>
+
+  <footer style="margin-top:20px">Veri: okul hava istasyonu (TFA → ESP8266 → Supabase). Sayfa her dakika kendini yeniler. <span id="src"></span></footer>
+</main>
+
+<script>
+{
+const C = window.AYARLAR || {};
+const URL_ = (C.SUPABASE_URL || '').replace(/\/$/, '');
+const KEY = C.SUPABASE_KEY || '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, d = 1) => v == null || isNaN(v) ? '–' : Number(v).toLocaleString('tr-TR', {maximumFractionDigits: d, minimumFractionDigits: d});
+const tfmt = t => new Date(t).toLocaleString('tr-TR', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m/60) + ' saat önce' : Math.round(m/1440) + ' gün önce'; };
+const ACT = {irrigate:'Sula', skip_irrigation:'Sulama yapma (yağmur bekleniyor)', frost_protect:'Don koruması', none:'İşlem yok'};
+const STS = {pending:'Bekliyor', sent:'Cihaza gitti', done:'Uygulandı', failed:'Başarısız', expired:'Süresi geçti'};
+let demo = false;
+
+async function q(path) {
+  const r = await fetch(URL_ + '/rest/v1/' + path, {headers: {apikey: KEY, ...(KEY.startsWith('eyJ') ? {Authorization: 'Bearer ' + KEY} : {})}});
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 120));
+  return r.json();
+}
+
+/* Sunucuya ulaşılamazsa kullanılan örnek veri: GERÇEK ÖLÇÜM DEĞİLDİR */
+function demoData(h) {
+  const now = Date.now(), st = [], soil = [];
+  let rain = 120;
+  for (let i = h * 6; i >= 0; i--) {
+    const t = now - i * 600000, hr = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+    const temp = 9 + 4 * Math.sin((hr - 9) / 24 * 2 * Math.PI) + Math.sin(i / 7) * .4;
+    if (hr > 3 && hr < 6 && i % 2 == 0) rain += 1;
+    st.push({measured_at: new Date(t).toISOString(), temperature: +temp.toFixed(1), humidity: Math.round(78 - (temp - 9) * 3), wind_ms: +(1.5 + Math.abs(Math.sin(i / 11)) * 3).toFixed(1), gust_ms: +(3 + Math.abs(Math.sin(i / 9)) * 4).toFixed(1), rain_mm: +(rain * .3).toFixed(1), dht_temperature: +(temp + 2).toFixed(1), dht_humidity: 60});
+    if (i % 3 == 0) soil.push({measured_at: new Date(t).toISOString(), soil_moisture: +(55 - (h * 6 - i) / (h * 6) * 18).toFixed(1), relay_on: false});
+  }
+  const fc = [{created_at: new Date(now - 3600e3).toISOString(), valid_until: new Date(now + 11 * 3600e3).toISOString(), method: 'kural-v1', rain_probability: 70, temp_min: 5.2, temp_max: 13.1, frost_risk: false, summary: 'Nem yükseliyor, basınç düşüyor: gece yağmur bekleniyor.', action: 'skip_irrigation'}];
+  const cmds = [{created_at: fc[0].created_at, action: 'skip_irrigation', duration_min: null, status: 'done', note: 'yagmur bekleniyor, sulama ertelendi'},
+                {created_at: new Date(now - 26 * 3600e3).toISOString(), action: 'irrigate', duration_min: 10, status: 'done', note: 'uygulandi'}];
+  const devs = [{name: 'Okul TFA geçidi', kind: 'station_gateway', location: 'Okul bahçesi', last_seen_at: new Date(now - 120e3).toISOString()},
+                {name: 'Arazi 1', kind: 'field_node', location: 'Bahçe sulama', last_seen_at: new Date(now - 240e3).toISOString()}];
+  return {st, soil, fc, cmds, devs};
+}
+
+async function load() {
+  const h = +$('range').value, since = new Date(Date.now() - h * 3600e3).toISOString();
+  let d;
+  try {
+    if (!URL_ || !KEY) throw new Error('ayarlar.js içinde SUPABASE_URL veya SUPABASE_KEY yok');
+    const [st, soil, fc, cmds, devs] = await Promise.all([
+      q(`station_readings?select=measured_at,temperature,humidity,wind_ms,gust_ms,rain_mm,dht_temperature,dht_humidity&measured_at=gte.${since}&order=measured_at.asc&limit=5000`),
+      q(`field_readings?select=measured_at,soil_moisture,relay_on&measured_at=gte.${since}&order=measured_at.asc&limit=5000`),
+      q('forecasts?select=*&order=created_at.desc&limit=1'),
+      q('field_commands?select=created_at,action,duration_min,status,note&order=created_at.desc&limit=8'),
+      q('devices?select=name,kind,location,last_seen_at&order=kind')]);
+    d = {st, soil, fc, cmds, devs}; demo = false;
+    $('dot').className = 'dot ok'; $('stat').textContent = 'Canlı veri · ' + new Date().toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'});
+    $('banner').style.display = 'none';
+  } catch (e) {
+    d = demoData(h); demo = true;
+    $('dot').className = 'dot demo'; $('stat').textContent = 'ÖRNEK VERİ gösteriliyor';
+    const b = $('banner'); b.className = 'banner err'; b.style.display = 'block';
+    b.textContent = 'Supabase\'e bağlanılamadı (' + e.message + '). Aşağıdaki değerler gerçek ölçüm değil, panelin nasıl görüneceğini gösteren örnek veridir. Proje duraklatıldıysa Supabase panelinden geri açın.';
+  }
+  $('src').textContent = demo ? 'Şu an örnek veri gösteriliyor.' : 'Kaynak: ' + URL_;
+  render(d);
+}
+
+function render({st, soil, fc, cmds, devs}) {
+  const last = [...st].reverse().find(r => r.temperature != null || r.dht_temperature != null);
+  if (last) {
+    const t = last.temperature ?? last.dht_temperature;
+    $('temp').innerHTML = esc(fmt(t)) + '<small> °C</small>';
+    $('when').textContent = 'Son ölçüm ' + tfmt(last.measured_at) + ' (' + ago(last.measured_at) + ')';
+    $('hum').textContent = fmt(last.humidity ?? last.dht_humidity, 0) + ' %';
+    $('wind').textContent = fmt(last.wind_ms) + ' m/s';
+    $('gust').textContent = fmt(last.gust_ms) + ' m/s';
+    $('dht').textContent = last.dht_temperature == null ? '–' : fmt(last.dht_temperature) + ' °C · ' + fmt(last.dht_humidity, 0) + ' %';
+  } else { $('temp').textContent = '–'; $('when').textContent = 'Bu aralıkta ölçüm yok'; }
+  $('rain').textContent = fmt(rain24(st)) + ' mm';
+
+  lineChart($('chTH'), [{k: 'temperature', alt: 'dht_temperature', col: 'var(--hot)'}, {k: 'humidity', alt: 'dht_humidity', col: 'var(--rain)', right: true}], st);
+  lineChart($('chSoil'), [{k: 'soil_moisture', col: 'var(--soil)', fix: [0, 100]}], soil);
+  windRain($('chWR'), st);
+
+  const s = soil.at(-1);
+  if (s) { $('soilNow').innerHTML = '<b style="font-size:28px;color:var(--soil)">' + esc(fmt(s.soil_moisture, 0)) + ' %</b> · ' + esc(ago(s.measured_at)) + (s.relay_on ? ' · <b>pompa açık</b>' : ''); $('soilBar').style.width = Math.max(0, Math.min(100, s.soil_moisture)) + '%'; }
+  else { $('soilNow').textContent = 'Bu aralıkta toprak nemi ölçümü yok'; $('soilBar').style.width = 0; }
+
+  const f = fc[0];
+  $('fc').innerHTML = !f ? '<p class="empty">Henüz tahmin yok.</p>' :
+    `<div class="act ${esc(f.action)}">${esc(ACT[f.action] || f.action)}</div>
+     <p style="margin:6px 0 10px">${esc(f.summary)}</p>
+     <div class="tiles" style="margin-top:0">
+       <div class="tile"><b>${esc(f.rain_probability ?? '–')} %</b><span>Yağış olasılığı</span></div>
+       <div class="tile"><b>${esc(fmt(f.temp_min))} / ${esc(fmt(f.temp_max))} °C</b><span>En düşük / en yüksek</span></div>
+       <div class="tile"><b style="color:${f.frost_risk ? 'var(--warn)' : 'inherit'}">${f.frost_risk ? 'Var' : 'Yok'}</b><span>Don riski</span></div></div>
+     <p class="sub">${esc(tfmt(f.created_at))} tarihinde üretildi, ${esc(tfmt(f.valid_until))} tarihine kadar geçerli · yöntem ${esc(f.method)}</p>`;
+
+  $('cmds').innerHTML = cmds.length ? cmds.map(c => `<tr><td>${esc(tfmt(c.created_at))}</td><td>${esc(ACT[c.action] || c.action)}</td><td class="n">${c.duration_min ? esc(c.duration_min) + ' dk' : '–'}</td><td>${esc(STS[c.status] || c.status)}</td><td>${esc(c.note || '')}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Henüz karar yok.</td></tr>';
+  const KIND = {station_gateway: 'İstasyon geçidi', field_node: 'Arazi düğümü', app: 'Uygulama'};
+  $('devs').innerHTML = devs.length ? devs.map(v => `<tr><td>${esc(v.name)}</td><td>${esc(KIND[v.kind] || v.kind)}</td><td>${esc(v.location || '')}</td><td>${v.last_seen_at ? esc(ago(v.last_seen_at)) : 'hiç'}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">Cihaz yok.</td></tr>';
+}
+
+/* TFA yağış sayacı kümülatif (0,3 mm adım, 4095'te başa döner): ardışık farkları topla */
+function rainDiffs(st) {
+  const out = []; let prev = null;
+  for (const r of st) { if (r.rain_mm == null) continue; if (prev != null) { let dd = r.rain_mm - prev; if (dd < 0) dd += 4096 * .3; if (dd < 50) out.push({t: +new Date(r.measured_at), mm: dd}); } prev = r.rain_mm; }
+  return out;
+}
+function rain24(st) { const lim = Date.now() - 864e5; return rainDiffs(st).filter(x => x.t >= lim).reduce((a, x) => a + x.mm, 0); }
+
+function axisTimes(x0, x1, W, X) {
+  const span = x1 - x0, step = span > 4 * 864e5 ? 864e5 : span > 864e5 ? 6 * 3600e3 : 3 * 3600e3, n = W < 520 ? 2 : 1;
+  let s = '', i = 0;
+  for (let t = Math.ceil(x0 / step) * step; t <= x1; t += step, i++) {
+    if (i % n) continue;
+    const d = new Date(t), lab = step >= 864e5 ? d.toLocaleDateString('tr-TR', {day:'2-digit', month:'short'}) : d.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'});
+    s += `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="100%" stroke="var(--line)"/><text x="${X(t)}" y="100%" dy="-2" font-size="12" text-anchor="middle" fill="var(--mut)">${esc(lab)}</text>`;
+  }
+  return s;
+}
+
+function lineChart(svg, series, rows) {
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight, L = 40, R = series.some(s => s.right) ? 40 : 10, T = 8, B = 22;
+    const pts = rows.map(r => +new Date(r.measured_at));
+    if (pts.length < 2) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)">Grafik için yeterli ölçüm yok</text>`; return; }
+    const x0 = pts[0], x1 = pts.at(-1), X = t => L + (t - x0) / (x1 - x0 || 1) * (W - L - R);
+    let out = axisTimes(x0, x1, W, X);
+    for (const s of series) {
+      const val = r => r[s.k] ?? (s.alt ? r[s.alt] : null);
+      const vs = rows.map(val).filter(v => v != null);
+      if (!vs.length) continue;
+      let [lo, hi] = s.fix || [Math.min(...vs), Math.max(...vs)];
+      if (!s.fix) { const pad = (hi - lo) * .15 || 1; lo = Math.floor(lo - pad); hi = Math.ceil(hi + pad); }
+      const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+      let d = '', pen = false, prevT = 0;
+      rows.forEach((r, i) => { const v = val(r); if (v == null || pts[i] - prevT > 3 * 3600e3) pen = false; if (v == null) return; d += (pen ? 'L' : 'M') + X(pts[i]).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; prevT = pts[i]; });
+      out += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="2.2" stroke-linejoin="round"/>`;
+      const ax = s.right ? W - R + 6 : L - 6, anc = s.right ? 'start' : 'end';
+      for (const v of [lo, (lo + hi) / 2, hi]) out += `<text x="${ax}" y="${Y(v)}" dy="4" font-size="12" text-anchor="${anc}" fill="${s.col}">${esc(fmt(v, 0))}</text>`;
+    }
+    svg.innerHTML = out;
+  };
+  draw(); (svg._ro ||= new ResizeObserver(() => svg._draw())).observe(svg); svg._draw = draw;
+}
+
+function windRain(svg, st) {
+  const draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight, L = 40, R = 40, T = 8, B = 22;
+    const pts = st.filter(r => r.wind_ms != null);
+    if (pts.length < 2) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)">Rüzgâr ölçümü yok</text>`; return; }
+    const x0 = +new Date(st[0].measured_at), x1 = +new Date(st.at(-1).measured_at), X = t => L + (t - x0) / (x1 - x0 || 1) * (W - L - R);
+    const hrs = {}; for (const r of rainDiffs(st)) { const k = Math.floor(r.t / 3600e3) * 3600e3; hrs[k] = (hrs[k] || 0) + r.mm; }
+    const rmax = Math.max(1, ...Object.values(hrs)), wmax = Math.ceil(Math.max(2, ...pts.map(r => r.wind_ms)));
+    let out = axisTimes(x0, x1, W, X);
+    const bw = Math.max(2, (W - L - R) / ((x1 - x0) / 3600e3) - 1);
+    for (const [k, mm] of Object.entries(hrs)) { const h = mm / rmax * (H - T - B); out += `<rect x="${X(+k)}" y="${H - B - h}" width="${bw}" height="${h}" fill="var(--mut)" opacity=".45"><title>${esc(fmt(mm))} mm</title></rect>`; }
+    const Y = v => T + (1 - v / wmax) * (H - T - B);
+    out += `<path d="${pts.map((r, i) => (i ? 'L' : 'M') + X(+new Date(r.measured_at)).toFixed(1) + ',' + Y(r.wind_ms).toFixed(1)).join('')}" fill="none" stroke="var(--rain)" stroke-width="2"/>`;
+    for (const v of [0, wmax / 2, wmax]) out += `<text x="${L - 6}" y="${Y(v)}" dy="4" font-size="12" text-anchor="end" fill="var(--rain)">${esc(fmt(v, 0))}</text>`;
+    out += `<text x="${W - R + 6}" y="${T + 4}" dy="4" font-size="12" fill="var(--mut)">${esc(fmt(rmax))} mm</text>`;
+    svg.innerHTML = out;
+  };
+  draw(); (svg._ro ||= new ResizeObserver(() => svg._draw())).observe(svg); svg._draw = draw;
+}
+
+$('refresh').addEventListener('click', load);
+$('range').addEventListener('change', load);
+load();
+setInterval(load, 60000);
+}
+</script>
+</body>
+</html>
