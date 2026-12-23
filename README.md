@@ -1,8 +1,9 @@
 # Hava istasyonu web paneli
 
-Hava istasyonunun Supabase'e yazdığı ölçümleri gösterir: sıcaklık, nem, basınç,
-rüzgâr, yağış ve 24 saat–7 gün grafikleri. Tahmin, toprak nemi ve sulama
-bölümleri yalnızca tablolarında veri varsa görünür.
+Hava istasyonunun Supabase'e yazdığı ölçümleri sekmeler halinde gösterir: özet,
+sıcaklık ve nem, rüzgâr, yağış, basınç, günlük özet, tahmin ve sulama, cihaz
+durumu ve tüm kayıtlar (CSV indirme). Çiy noktası, hissedilen sıcaklık, buhar
+basıncı açığı ve basınç eğilimi ölçülmez, sayfada hesaplanır.
 
 Yayın adresi: https://fatsabilsemcografya-bot.github.io/hava-istasyonu-paneli/
 
