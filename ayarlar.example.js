@@ -3,5 +3,7 @@
 // Bu anahtar yalnizca OKUMA icindir; tablolara yazma yetkisi yok. Gizli (secret/service_role) anahtari ASLA yazmayin.
 window.AYARLAR = {
   SUPABASE_URL: "https://gzaalcgpnvnlmsgoatvt.supabase.co",
-  SUPABASE_KEY: "sb_publishable_..."
+  SUPABASE_KEY: "sb_publishable_...",
+  // Sayfanin ustunde gorunen not; istasyon disari kurulunca "" yapin
+  NOT: ""
 };

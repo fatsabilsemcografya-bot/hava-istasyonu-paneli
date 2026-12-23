@@ -71,6 +71,7 @@ footer{color:var(--mut);font-size:13px}
 </div></header>
 
 <main class="band">
+  <div class="banner" id="note"></div>
   <div class="banner" id="banner"></div>
 
   <section class="hero">
@@ -294,6 +295,7 @@ function windRain(svg, st) {
   draw(); (svg._ro ||= new ResizeObserver(() => svg._draw())).observe(svg); svg._draw = draw;
 }
 
+if (C.NOT) { $('note').textContent = C.NOT; $('note').style.display = 'block'; }
 $('refresh').addEventListener('click', load);
 $('range').addEventListener('change', load);
 load();
