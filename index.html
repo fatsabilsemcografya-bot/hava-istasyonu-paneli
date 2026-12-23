@@ -237,7 +237,7 @@ function rainDiffs(st) {
   for (const r of st) { if (r.rain_mm == null) continue; if (prev != null) { let dd = r.rain_mm - prev; if (dd < 0) dd += 4096 * .3; if (dd < 50) out.push({t: +new Date(r.measured_at), mm: dd, gap: new Date(r.measured_at) - prevT}); } prev = r.rain_mm; prevT = +new Date(r.measured_at); }
   return out;
 }
-function rain24(st) { const lim = Date.now() - 864e5; return rainDiffs(st).filter(x => x.t >= lim).reduce((a, x) => a + x.mm, 0); }
+function rain24(st) { const lim = Date.now() - 864e5; return rainDiffs(st).filter(x => x.t - x.gap >= lim).reduce((a, x) => a + x.mm, 0); }
 
 function axisTimes(x0, x1, W, X) {
   const span = x1 - x0, step = span > 4 * 864e5 ? 864e5 : span > 864e5 ? 6 * 3600e3 : 3 * 3600e3, n = W < 520 ? 2 : 1;
