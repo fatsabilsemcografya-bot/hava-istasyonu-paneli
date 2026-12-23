@@ -1,22 +1,25 @@
 # Hava istasyonu web paneli
 
-Okul hava istasyonunun Supabase'e yazdığı verileri tarayıcıda gösterir:
-anlık sıcaklık/nem/rüzgâr/yağış, 24 saat–7 gün grafikleri, son tahmin,
-toprak nemi, sulama kararları ve cihazların son görülme zamanı.
+Hava istasyonunun Supabase'e yazdığı ölçümleri gösterir: sıcaklık, nem, basınç,
+rüzgâr, yağış ve 24 saat–7 gün grafikleri. Tahmin, toprak nemi ve sulama
+bölümleri yalnızca tablolarında veri varsa görünür.
 
-## Açmak
-`index.html` dosyasına çift tıklayın (Chrome/Edge). Sayfa her dakika yenilenir.
+Yayın adresi: https://fatsabilsemcografya-bot.github.io/hava-istasyonu-paneli/
+
+Sayfa her dakika yenilenir. `main` dalına gönderilen değişiklik birkaç dakika
+içinde yayına çıkar.
 
 ## Ayar
 `ayarlar.js` Supabase adresini ve **publishable** (yalnız okuma) anahtarı tutar.
 Yoksa `ayarlar.example.js` dosyasını `ayarlar.js` adıyla kopyalayıp doldurun.
 Gizli (secret / service_role) anahtar buraya YAZILMAZ.
 
-## Supabase'e ulaşılamazsa
-Sayfa kırmızı uyarı verir ve **ÖRNEK VERİ** gösterir. Örnek veri gerçek ölçüm
-değildir; rapora veya jüriye gerçek veri gibi sunulmaz.
+## Veri gelmezse
+Sayfa örnek veri göstermez. Sunucuya ulaşılamazsa kırmızı, son ölçüm 30 dakikadan
+eskiyse sarı uyarı çıkar.
 
-## İnternette yayınlamak (isteğe bağlı)
-Klasör olduğu gibi statik bir siteye (Netlify Drop, GitHub Pages, Vercel)
-yüklenebilir. Publishable anahtar okuma yetkisiyle sınırlıdır; yine de
-siteyi herkese açmadan önce öğretmenle karar verin.
+## Gizlilik
+Sayfa ve bu depo herkese açıktır. Publishable anahtar 23 Aralık 2026'da denendi:
+yalnızca ölçüm, tahmin ve komut tablolarını okuyabiliyor; yazma, değiştirme ve silme
+kapalı, `devices` tablosu (cihaz adı ve yeri) okunamıyor. `devices` için okuma izni
+açmayın. Wi-Fi bilgisi, geçit anahtarı ve `secrets.h` buraya konmaz.
